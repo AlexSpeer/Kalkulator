@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Unterhaltsreinigung – Preisrechner</title>
+  <style>
+    :root{ --gap:14px; --pad:16px; --radius:12px; --shadow:0 6px 24px rgba(0,0,0,.08),0 2px 8px rgba(0,0,0,.04); --accent:#0f62fe }
+    *{box-sizing:border-box}
+    body{ margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji"; background:#f6f8fb; color:#1b1b1b }
+    header{ padding:24px 18px 8px; text-align:center }
+    header h1{ margin:0 0 6px; font-size:clamp(22px,3.6vw,32px); letter-spacing:.2px }
+    header p{ margin:0; color:#4b5563 }
+    main{ padding:18px; max-width:1200px; margin:0 auto 48px }
+    .grid{ display:grid; grid-template-columns:1.1fr .9fr; gap:var(--gap) }
+    @media (max-width:980px){ .grid{ grid-template-columns:1fr } }
+    .card{ background:#fff; border-radius:var(--radius); padding:var(--pad); box-shadow:var(--shadow) }
+    .card h2{ margin:6px 0 12px; font-size:18px }
+    .form-grid{ display:grid; grid-template-columns:repeat(12,1fr); gap:var(--gap); align-items:end }
+    .col-12{grid-column:span 12}.col-9{grid-column:span 9}.col-8{grid-column:span 8}.col-6{grid-column:span 6}.col-4{grid-column:span 4}.col-3{grid-column:span 3}.col-2{grid-column:span 2}
+    @media (max-width:720px){ .col-6,.col-4,.col-3,.col-2,.col-8,.col-9{grid-column:span 12} }
+    label{ display:block; font-weight:600; margin-bottom:6px }
+    input,select,textarea,button{ width:100%; border:1px solid #d1d5db; border-radius:10px; padding:11px 12px; font:inherit; background:#fff; transition:box-shadow .2s,border-color .2s }
+    input:focus,select:focus,textarea:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(15,98,254,.12) }
+    .presets{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px }
+    .chip{ border:1px solid #d1d5db; background:#f9fafb; padding:6px 10px; border-radius:999px; cursor:pointer; user-select:none }
+    .chip:hover{ border-color:#c5cbd3 }
+    .cta{ background:var(--accent); color:#fff; border:none; border-radius:12px; padding:12px 16px; cursor:pointer; box-shadow:0 6px 20px rgba(15,98,254,.22) }
+    .muted{ color:#6b7280 }
+    .result-grid{ display:grid; grid-template-columns:repeat(12,1fr); gap:var(--gap) }
+    .kpi{ grid-column:span 6; background:#0f172a; color:#fff; border-radius:12px; padding:14px }
+    .kpi small{ display:block; opacity:.7 } .kpi strong{ display:block; font-size:22px; margin-top:4px }
+    @media (max-width:720px){ .kpi{ grid-column:span 12 } }
+    table{ width:100%; border-collapse:collapse; font-size:15px }
+    td,th{ padding:10px 8px; border-bottom:1px dashed #e5e7eb; text-align:left }
+    .right{text-align:right}
+    .copy{ background:#111827; color:#fff; border:none; padding:10px 14px; border-radius:10px; cursor:pointer }
+    footer{ text-align:center; color:#6b7280; font-size:13px; padding:22px 12px }
+    .divider{ height:1px; background:#eef2f7; margin:12px 0 }
+  </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <meta name="theme-color" content="#0f62fe">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+</head>
+<body>
+  <header>
+    <h1>Preisrechner – Unterhaltsreinigung</h1>
+    <p>Fläche & Parameter eingeben → Monats- und Einsatzpreise automatisch berechnet.</p>
+  </header>
+  <main class="grid">
+    <section class="card">
+      <h2>Eingaben (Vorgabewerte & Kosten)</h2>
+      <div class="form-grid">
+        <div class="col-9">
+          <div class="form-grid col-12" style="grid-template-columns: repeat(12, 1fr); gap: var(--gap); padding:0">
+            <div class="col-6">
+              <label for="kunde">Kunde / Firma</label>
+              <input id="kunde" placeholder="z. B. Müller GmbH">
+            </div>
+            <div class="col-6">
+              <label for="ap">Ansprechpartner (optional)</label>
+              <input id="ap" placeholder="z. B. Frau Schneider">
+            </div>
+            <div class="col-8">
+              <label for="objekt">Objekt / Standort</label>
+              <input id="objekt" placeholder="z. B. Büro, 2. OG, Musterstraße 12">
+            </div>
+            <div class="col-4">
+              <label for="ort">PLZ / Ort (optional)</label>
+              <input id="ort" placeholder="z. B. 97797 Wartmannsroth">
+            </div>
+          </div>
+        </div>
+        <div class="col-3">
+          <label for="mwst">MwSt (%)</label>
+          <input id="mwst" type="number" step="0.1" value="19">
+        </div>
+
+        <div class="col-4">
+          <label for="art">Standard-Reinigungsart (für neue Bereiche)</label>
+          <select id="art">
+            <option value="buero" data-speed="350">Büro</option>
+            <option value="treppenhaus" data-speed="250">Treppenhaus</option>
+            <option value="praxis" data-speed="220">Arztpraxis</option>
+            <option value="kita" data-speed="210">Kita/Schule</option>
+            <option value="produktion" data-speed="300">Produktion/Halle</option>
+          </select>
+        </div>
+        <div class="col-4">
+          <label for="flaeche">Standard-Fläche (für neue Bereiche)</label>
+          <input id="flaeche" type="number" step="1" min="1" value="500">
+        </div>
+        <div class="col-4">
+          <label for="freq">Standard-Frequenz (pro Woche)</label>
+          <input id="freq" type="number" step="1" min="1" max="7" value="5">
+        </div>
+
+        <div class="col-4">
+          <label for="speed">Standard-Geschwindigkeit (m²/h)</label>
+          <input id="speed" type="number" step="10" min="50" value="350">
+          <div class="presets">
+            <span class="chip" data-speed="220">Praxis 220</span>
+            <span class="chip" data-speed="250">Treppenhaus 250</span>
+            <span class="chip" data-speed="300">Halle 300</span>
+            <span class="chip" data-speed="350">Büro 350</span>
+          </div>
+        </div>
+        <div class="col-4">
+          <label for="fahrt">Standard-Fahrtzeit je Einsatz (Min.)</label>
+          <input id="fahrt" type="number" step="5" min="0" value="20">
+        </div>
+        <div class="col-4">
+          <label for="minzeit">Standard-Mindestzeit je Einsatz (Min.)</label>
+          <input id="minzeit" type="number" step="5" min="0" value="45">
+        </div>
+
+        <div class="col-4">
+          <label for="lohn">Mitarbeiter-Bruttolohn (€/h)</label>
+          <input id="lohn" type="number" step="0.1" min="0" value="14.5">
+        </div>
+        <div class="col-4">
+          <label for="ag">AG-Zuschlag Sozialabgaben (%)</label>
+          <input id="ag" type="number" step="0.1" min="0" value="28">
+        </div>
+        <div class="col-4">
+          <label for="verw">Verwaltung & Fixkosten (%)</label>
+          <input id="verw" type="number" step="0.1" min="0" value="15">
+        </div>
+
+        <div class="col-4">
+          <label for="gewinn">Gewinnaufschlag (%)</label>
+          <input id="gewinn" type="number" step="0.1" min="0" value="20">
+        </div>
+        <div class="col-4">
+          <label for="wochen">Wochen/Monat (Ø)</label>
+          <input id="wochen" type="number" step="0.01" min="4.0" value="4.33">
+        </div>
+        <div class="col-4">
+          <button id="calc" class="cta" type="button" onclick="calc()">Kalkulieren</button>
+        </div>
+      </div>
+      <div class="muted" style="margin-top:10px">
+        Formel: Std/Einsatz = max(Fläche/Geschwindigkeit, Mindestzeit/60) + Fahrt/60. <br>
+        Monatsstunden = Std/Einsatz × Frequenz × Wochen/Monat. <br>
+        Interner Satz = Lohn × (1+AG%) × (1+Verw%). Verkauf (netto) = Monatsstunden × Satz × (1+Gewinn%).
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Bereiche im Objekt</h2>
+      <p class="muted" style="margin-top:-6px">Füge mehrere Bereiche mit jeweils eigener Fläche, Frequenz und Parametern hinzu. Der Rechner summiert automatisch alle Bereiche.</p>
+
+      <div class="row" style="gap:8px; margin:10px 0 12px">
+        <button id="addRow" type="button" class="cta" style="width:auto">+ Bereich hinzufügen</button>
+        <button id="clearRows" type="button" class="copy" style="width:auto">Alle löschen</button>
+      </div>
+
+      <div class="table-wrap" style="overflow:auto">
+        <table id="areasTbl" style="min-width:940px">
+          <thead>
+            <tr>
+              <th style="white-space:nowrap">Bereich</th>
+              <th>Art</th>
+              <th>Modus</th>
+              <th class="right">Fläche (m²)</th>
+              <th class="right">Frequenz/Woche</th>
+              <th class="right">Geschw. (m²/h)</th>
+              <th class="right">Min.-Zeit (Min.)</th>
+              <th class="right">Zeit (Min./Einsatz)</th>
+              <th class="right">Fahrt (Min.)</th>
+              <th class="right">Std/Monat</th>
+              <th class="right">€ netto/Monat</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="areasBody">
+          </tbody>
+        </table>
+      </div>
+      <div class="hint">Tipp: „Art“ ändern passt die Geschwindigkeit automatisch an. Werte können je Bereich überschrieben werden.</div>
+    </section>
+
+    <section class="card">
+      <h2>Ergebnis</h2>
+    <div id="warnBox" style="display:none; margin:10px 0 14px; border:1px solid #fecaca; background:#fef2f2; color:#991b1b; padding:12px 14px; border-radius:10px; font-weight:600">
+      ⚠️ Achtung: Der effektive Stundenverrechnungssatz liegt bei <span id="warnRate">–</span> und damit unter dem Mindestziel von 36,00 €/h.
+    </div>
+      <div class="result-grid">
+        <div class="kpi"><small>Monatspreis netto</small><strong id="kpiMonat">–</strong></div>
+        <div class="kpi"><small>Monatspreis brutto</small><strong id="kpiMonatBrutto">–</strong></div>
+        <div class="kpi"><small>Preis je Einsatz (netto)</small><strong id="kpiEinsatz">–</strong></div>
+        <div class="kpi"><small>Preis pro m² (netto)</small><strong id="kpiQm">–</strong></div>
+      
+      <div class="divider"></div>
+
+      <div>
+        <h3 style="margin:6px 0 8px;font-size:16px">Leistungsverzeichnis (anklicken)</h3>
+        <div id="lv" style="display:grid;grid-template-columns:repeat(2,minmax(200px,1fr));gap:10px 16px;margin-bottom:10px">
+          <label><input type="checkbox" class="lv-item" value="Böden kehren/saugen und feucht wischen"> Böden kehren/saugen & feucht wischen</label>
+          <label><input type="checkbox" class="lv-item" value="Sanitäranlagen reinigen und desinfizieren (Waschbecken, WCs, Armaturen)"> Sanitär reinigen & desinfizieren</label>
+          <label><input type="checkbox" class="lv-item" value="Mülleimer leeren und Entsorgung bereitstellen"> Mülleimer leeren</label>
+          <label><input type="checkbox" class="lv-item" value="Schreibtische und Arbeitsflächen feucht abwischen (frei geräumt)"> Schreibtische/Arbeitsflächen wischen</label>
+          <label><input type="checkbox" class="lv-item" value="Türgriffe, Lichtschalter und häufig berührte Flächen desinfizieren"> Türgriffe/Schalter desinfizieren</label>
+          <label><input type="checkbox" class="lv-item" value="Küche/Teeküche reinigen (Arbeitsflächen, Spüle, Geräte außen)"> Küche/Teeküche reinigen</label>
+          <label><input type="checkbox" class="lv-item" value="Staubwischen auf erreichbaren Flächen (Fensterbänke, Regale)"> Staubwischen erreichbare Flächen</label>
+          <label><input type="checkbox" class="lv-item" value="Eingangsbereich und Treppenhaus reinigen"> Eingangsbereich/Treppenhaus reinigen</label>
+          <label><input type="checkbox" class="lv-item" value="Glasflächen innen punktuell reinigen (bis 2,10 m)"> Glasflächen innen punktuell</label>
+          <label><input type="checkbox" class="lv-item" value="Verbrauchsmaterial auffüllen (Seife, Papierhandtücher, WC-Papier – Material nach Vereinbarung)"> Verbrauchsmaterial auffüllen</label>
+        </div>
+        <label for="lv-extra">Zusatzpunkte (optional, je Zeile ein Punkt)</label>
+        <textarea id="lv-extra" rows="3" placeholder="z. B. Kühlschrank monatlich innen reinigen&#10;Druckerbereiche extra saugen"></textarea>
+        <div style="margin-top:8px">
+          <button id="lv-clear" type="button" class="copy">Auswahl zurücksetzen</button>
+          <span class="muted" id="lv-msg" style="margin-left:8px"></span>
+        </div>
+      </div>
+</div>
+
+      <div class="divider"></div>
+
+      <table>
+        <tbody>
+          <tr><th>Arbeitszeit je Einsatz</th><td class="right" id="tZeitEinsatz">–</td></tr>
+          <tr><th>Monatliche Stunden (inkl. Fahrt)</th><td class="right" id="tStdMonat">–</td></tr>
+          <tr><th>Interner Kostenstundensatz</th><td class="right" id="tStundensatz">–</td></tr>
+          <tr><th>Verkaufspreis netto</th><td class="right" id="tNetto">–</td></tr>
+          <tr><th>zzgl. MwSt</th><td class="right" id="tMwst">–</td></tr>
+          <tr><th>Verkaufspreis brutto</th><td class="right" id="tBrutto">–</td></tr>
+<tr><th>Stundenverrechnungssatz (netto)</th><td class="right" id="tHV">–</td></tr>
+        </tbody>
+      </table>
+
+      <div style="margin-top:14px">
+        <label for="angebot">Angebotstext</label>
+        <textarea id="angebot" rows="5" placeholder="Hier erscheint ein kurzer Angebotstext zur direkten Verwendung."></textarea>
+        <div style="margin-top:8px">
+          <button class="copy" id="copyBtn" type="button">Text kopieren</button>
+          <span class="muted" id="copyMsg" aria-live="polite"></span>
+        </div>
+      
+    <section class="card" style="margin-top:10px">
+      <h2>Export & Download</h2>
+      <p class="muted" style="margin-top:-6px">Speichere die Kalkulation lokal ab – ideal zum Ablegen im jeweiligen Objekt-Ordner.</p>
+      <div class="row" style="gap:10px; flex-wrap:wrap">
+        <button id="dl-pdf-customer" type="button" class="cta" style="width:auto">⬇︎ Angebot (Kunde) als PDF</button>
+        <button id="dl-pdf-internal" type="button" class="copy" style="width:auto">⬇︎ Kalkulation (Intern) als PDF</button>
+        <button id="dl-json" type="button" class="cta" style="width:auto">⬇︎ Kalkulation als JSON</button>
+        <button id="dl-txt"  type="button" class="copy" style="width:auto">⬇︎ Angebotstext als TXT</button>
+        <button id="dl-csv"  type="button" class="copy" style="width:auto">⬇︎ Bereiche als CSV</button>
+      </div>
+      <div class="hint" style="margin-top:8px">Tipp: Der Dateiname wird aus „Objekt/Kunde“ generiert. Du kannst ihn beim Speichern anpassen.</div>
+    </section>
+</div>
+    </section>
+  </main>
+  <footer>© <span id="year"></span> Preisrechner Unterhaltsreinigung • Rechenhilfe ohne Gewähr.</footer>
+
+<script>
+const € = (n) => (isFinite(n)? n.toLocaleString('de-DE',{style:'currency',currency:'EUR'}) : '–');
+const fmt = (n,d=2) => (isFinite(n)? n.toFixed(d).replace('.',',') : '–');
+
+function getVal(id){
+  const el = document.getElementById(id);
+  if(!el) return 0;
+  const raw = (el.value||'').toString().replace(/\./g,'').replace(',','.');
+  const v = parseFloat(raw);
+  return isNaN(v) ? 0 : v;
+}
+
+function setSpeedFromArt(){
+  const sel = document.getElementById('art');
+  if(!sel) return;
+  const speed = sel.options[sel.selectedIndex].dataset.speed;
+  if(speed){ document.getElementById('speed').value = speed; }
+}
+
+function calc(){
+  // Falls Mehr-Bereich aktiv ist, nutze recalcAreas
+  const tbody = document.getElementById('areasBody');
+  if(tbody && tbody.children.length>0){ return recalcAreas(); }
+
+  try{
+    const flaeche = Math.max(1, getVal('flaeche'));
+    const speed = Math.max(50, getVal('speed'));
+    const freq = Math.min(7, Math.max(1, getVal('freq')));
+    const fahrtMin = Math.max(0, getVal('fahrt'));
+    const minZeit = Math.max(0, getVal('minzeit'));
+    const wochen = Math.max(4, getVal('wochen'));
+
+    const lohn = Math.max(0, getVal('lohn'));
+    const ag = Math.max(0, getVal('ag'))/100;
+    const verw = Math.max(0, getVal('verw'))/100;
+    const gewinn = Math.max(0, getVal('gewinn'))/100;
+    const mwst = Math.max(0, getVal('mwst'))/100;
+
+    const arbeitszeitStunden = Math.max(flaeche / speed, minZeit/60);
+    const fahrtStunden = fahrtMin/60;
+    const zeitJeEinsatz = arbeitszeitStunden + fahrtStunden;
+    const stdMonat = zeitJeEinsatz * freq * wochen;
+
+    const internerSatz = lohn * (1+ag) * (1+verw);
+    const verkaufNetto = stdMonat * internerSatz * (1+gewinn);
+    const steuer = verkaufNetto * mwst;
+    const verkaufBrutto = verkaufNetto + steuer;
+
+    const einsatzNetto = (freq*wochen>0? (verkaufNetto/(freq*wochen)) : 0);
+    const qmPreis = (flaeche*freq*wochen>0? (verkaufNetto/(flaeche*freq*wochen)) : 0);
+    const hv = (stdMonat>0? (verkaufNetto/stdMonat) : 0); // effektiver Stundenverrechnungssatz (netto)
+
+    // KPIs
+    document.getElementById('kpiMonat').textContent = €(verkaufNetto);
+    document.getElementById('kpiMonatBrutto').textContent = €(verkaufBrutto);
+    document.getElementById('kpiEinsatz').textContent = €(einsatzNetto);
+    document.getElementById('kpiQm').textContent = (qmPreis>0? qmPreis.toLocaleString('de-DE',{minimumFractionDigits:3, maximumFractionDigits:3}) + ' € / m²' : '–');
+
+    // Tabelle
+    document.getElementById('tZeitEinsatz').textContent = fmt(zeitJeEinsatz,2) + ' Std';
+    document.getElementById('tStdMonat').textContent = fmt(stdMonat,2) + ' Std';
+    document.getElementById('tStundensatz').textContent = €(internerSatz);
+    document.getElementById('tNetto').textContent = €(verkaufNetto);
+    document.getElementById('tMwst').textContent = €(steuer);
+    document.getElementById('tBrutto').textContent = €(verkaufBrutto);
+    document.getElementById('tHV').textContent = hv>0? hv.toLocaleString('de-DE',{style:'currency',currency:'EUR'})+'/h' : '–';
+    // Warnung anzeigen, wenn hv < 36 €
+    const warn = document.getElementById('warnBox');
+    const warnRate = document.getElementById('warnRate');
+    if(hv>0 && hv < 36){
+      warn.style.display = 'block';
+      warnRate.textContent = hv.toLocaleString('de-DE',{style:'currency',currency:'EUR'}) + '/h';
+    } else {
+      warn.style.display = 'none';
+    }
+
+    // Angebotstext
+    const objekt = (document.getElementById('objekt').value||'').trim();
+    const art = document.getElementById('art').selectedOptions[0].textContent;
+    const angebotText = `Gerne übernehmen wir die ${art}-Unterhaltsreinigung${objekt?` für „${objekt}“`:''} mit ${freq}× pro Woche.
+Fläche: ${fmt(flaeche,0)} m² • Ansatz: ${fmt(speed,0)} m²/h • Fahrt je Einsatz: ${fmt(fahrtMin,0)} Min.
+Voraussichtlicher Zeitbedarf: ${fmt(zeitJeEinsatz,2)} Std je Einsatz (~ ${fmt(stdMonat,2)} Std/Monat).
+
+Unser kalkulierter Preis beträgt ${€(verkaufNetto)} netto/Monat (${€(einsatzNetto)} netto je Einsatz; ~ ${qmPreis>0? qmPreis.toLocaleString('de-DE',{minimumFractionDigits:3, maximumFractionDigits:3})+' €/m²':'–'}).
+Zzgl. MwSt.: ${€(steuer)} → Gesamt: ${€(verkaufBrutto)} brutto/Monat.
+
+Hinweise: Rechenhilfe ohne Gewähr. Abrechnung nach tatsächlicher Vereinbarung (Leistungsverzeichnis & Turnus).
+
+' + (buildLV()? buildLV() : '') + '`;
+    document.getElementById('angebot').value = angebotText;
+  }catch(e){
+    console.error('Berechnungsfehler:', e);
+    alert('Ups – etwas hat nicht geklappt. Bitte Eingaben prüfen.');
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+
+// ---------- Multi-Bereich Logik ----------
+let AREAS = [];
+
+const SPEED_BY_ART = {
+  'Büro': 350,
+  'Treppenhaus': 250,
+  'Arztpraxis': 220,
+  'Kita/Schule': 210,
+  'Produktion/Halle': 300
+};
+
+function newAreaFromDefaults(){
+  const sel = document.getElementById('art');
+  const artTxt = sel.options[sel.selectedIndex].textContent;
+  return {
+    name: 'Bereich ' + (AREAS.length+1),
+    art: artTxt,
+    modus: 'flaeche',
+    flaeche: getVal('flaeche') || 200,
+    freq: getVal('freq') || 5,
+    speed: getVal('speed') || (SPEED_BY_ART[artTxt]||300),
+    minzeit: getVal('minzeit') || 30,
+    zeit: 60,
+    fahrt: getVal('fahrt') || 0
+  };
+}
+
+function areaRowTpl(a, idx){
+  const artOptions = Object.keys(SPEED_BY_ART).map(t => `<option ${t===a.art?'selected':''}>${t}</option>`).join('');
+  return `<tr data-idx="${idx}">
+    <td><input value="${a.name}" class="area-name"></td>
+    <td><select class="area-art">${artOptions}</select></td>
+    <td><select class="area-modus"><option value="flaeche" ${a.modus==='flaeche'?'selected':''}>Fläche</option><option value="zeit" ${a.modus==='zeit'?'selected':''}>Zeitvorgabe</option></select></td>
+    <td class="right"><input type="number" step="1" min="1" value="${a.flaeche}" class="area-flaeche"></td>
+    <td class="right"><input type="number" step="1" min="1" max="7" value="${a.freq}" class="area-freq"></td>
+    <td class="right"><input type="number" step="10" min="50" value="${a.speed}" class="area-speed"></td>
+    <td class="right"><input type="number" step="5" min="0" value="${a.minzeit}" class="area-minzeit"></td>
+    <td class="right"><input type="number" step="5" min="0" value="${a.zeit}" class="area-zeit" title="Zeitvorgabe (Minuten je Einsatz)"></td>
+    <td class="right"><input type="number" step="5" min="0" value="${a.fahrt}" class="area-fahrt"></td>
+    <td class="right"><span class="area-std">–</span></td>
+    <td class="right"><span class="area-eur">–</span></td>
+    <td><button type="button" class="copy area-del">✕</button></td>
+  </tr>`;
+}
+
+function renderAreas(){
+  const body = document.getElementById('areasBody');
+  body.innerHTML = AREAS.map((a,i)=>areaRowTpl(a,i)).join('');
+}
+
+function recalcAreas(){
+  const wochen = Math.max(4, getVal('wochen'));
+  const lohn = Math.max(0, getVal('lohn'));
+  const ag = Math.max(0, getVal('ag'))/100;
+  const verw = Math.max(0, getVal('verw'))/100;
+  const gewinn = Math.max(0, getVal('gewinn'))/100;
+
+  const internerSatz = lohn * (1+ag) * (1+verw);
+
+  let stdMonatSum = 0;
+  let verkaufNettoSum = 0;
+
+  document.querySelectorAll('#areasBody tr').forEach((tr, i) => {
+    // Read fields
+    const modus = (tr.querySelector('.area-modus')?.value||'flaeche');
+    const fl = parseFloat(tr.querySelector('.area-flaeche').value) || 0;
+    const fr = Math.min(7, Math.max(1, parseFloat(tr.querySelector('.area-freq').value)||0));
+    const sp = Math.max(50, parseFloat(tr.querySelector('.area-speed').value)||0);
+    const mi = Math.max(0, parseFloat(tr.querySelector('.area-minzeit').value)||0);
+    const ze = Math.max(0, parseFloat(tr.querySelector('.area-zeit').value)||0);
+    const fa = Math.max(0, parseFloat(tr.querySelector('.area-fahrt').value)||0);
+
+    // Calc
+    const arbeitszeitStunden = (modus==='zeit') ? (ze/60) : Math.max(fl / sp, mi/60);
+    const zeitJeEinsatz = arbeitszeitStunden + (fa/60);
+    const stdMonat = zeitJeEinsatz * fr * wochen;
+
+    const verkaufNetto = stdMonat * internerSatz * (1+gewinn);
+
+    // Update cells
+    tr.querySelector('.area-std').textContent = fmt(stdMonat,2) + ' Std';
+    tr.querySelector('.area-eur').textContent = €(verkaufNetto);
+
+    stdMonatSum += stdMonat;
+    verkaufNettoSum += verkaufNetto;
+  });
+
+  // Put sums into the existing global UI (reuse v3 fields)
+  // Recalculate totals-driven outputs using sums
+  const mwst = Math.max(0, getVal('mwst'))/100;
+  const steuer = verkaufNettoSum * mwst;
+  const verkaufBrutto = verkaufNettoSum + steuer;
+
+  const einsatzSum = (() => {
+    // Sum der (freq*wochen) aus allen Bereichen, um durchschnittlichen Einsatzpreis zu zeigen:
+    let einsaetze = 0;
+    document.querySelectorAll('#areasBody tr').forEach(tr=>{
+      const fr = Math.min(7, Math.max(1, parseFloat(tr.querySelector('.area-freq').value)||0));
+      einsaetze += fr * Math.max(4, getVal('wochen'));
+    });
+    return einsaetze>0 ? (verkaufNettoSum / einsaetze) : 0;
+  })();
+
+  const totalFlaecheWochen = (() => {
+    let s=0;
+    document.querySelectorAll('#areasBody tr').forEach(tr=>{
+      const fl = parseFloat(tr.querySelector('.area-flaeche').value) || 0;
+      const fr = Math.min(7, Math.max(1, parseFloat(tr.querySelector('.area-freq').value)||0));
+      s += fl * fr * Math.max(4, getVal('wochen'));
+    });
+    return s;
+  })();
+
+  const qmPreis = totalFlaecheWochen>0 ? (verkaufNettoSum / totalFlaecheWochen) : 0;
+  const hv = stdMonatSum>0 ? (verkaufNettoSum / stdMonatSum) : 0;
+
+  // Update KPIs and table in existing UI
+  document.getElementById('kpiMonat').textContent = €(verkaufNettoSum);
+  document.getElementById('kpiMonatBrutto').textContent = €(verkaufBrutto);
+  document.getElementById('kpiEinsatz').textContent = €(einsatzSum);
+  document.getElementById('kpiQm').textContent = (qmPreis>0? qmPreis.toLocaleString('de-DE',{minimumFractionDigits:3, maximumFractionDigits:3}) + ' € / m²' : '–');
+  document.getElementById('kpiHV').textContent = hv>0? hv.toLocaleString('de-DE',{style:'currency',currency:'EUR'})+'/h' : '–';
+
+  document.getElementById('tZeitEinsatz').textContent = '–'; // nicht mehr sinnvoll global je Einsatz
+  document.getElementById('tStdMonat').textContent = fmt(stdMonatSum,2) + ' Std';
+  document.getElementById('tStundensatz').textContent = €(internerSatz);
+  document.getElementById('tNetto').textContent = €(verkaufNettoSum);
+  document.getElementById('tMwst').textContent = €(steuer);
+  document.getElementById('tBrutto').textContent = €(verkaufBrutto);
+  document.getElementById('tHV').textContent = hv>0? hv.toLocaleString('de-DE',{style:'currency',currency:'EUR'})+'/h' : '–';
+
+  // Warnung
+  const warn = document.getElementById('warnBox');
+  const warnRate = document.getElementById('warnRate');
+  if(hv>0 && hv < 36){
+    warn.style.display = 'block';
+    warnRate.textContent = hv.toLocaleString('de-DE',{style:'currency',currency:'EUR'}) + '/h';
+  } else {
+    warn.style.display = 'none';
+  }
+
+  // Angebotstext aktualisieren: wir ersetzen die bisherigen Eckdaten durch eine Zusammenfassung der Bereiche
+  
+  const kunde = (document.getElementById('kunde').value||'').trim();
+  const ap = (document.getElementById('ap').value||'').trim();
+  const objekt = (document.getElementById('objekt').value||'').trim();
+  const ort = (document.getElementById('ort').value||'').trim();
+
+  const summaryLines = [];
+  document.querySelectorAll('#areasBody tr').forEach(tr=>{
+    const name = tr.querySelector('.area-name').value.trim() || 'Bereich';
+    const art = tr.querySelector('.area-art').value;
+    const fl = parseFloat(tr.querySelector('.area-flaeche').value) || 0;
+    const fr = Math.min(7, Math.max(1, parseFloat(tr.querySelector('.area-freq').value)||0));
+    const md = tr.querySelector('.area-modus')?.value||'flaeche';
+    if(md==='zeit'){
+      const ze = parseFloat(tr.querySelector('.area-zeit').value)||0;
+      summaryLines.push(`• ${name} (${art}) – ${fmt(ze,0)} Min/Einsatz, ${fr}×/Woche`);
+    } else {
+      summaryLines.push(`• ${name} (${art}) – ${fmt(fl,0)} m², ${fr}×/Woche`);
+    }
+  });
+
+  const begruessung = ap ? `Guten Tag ${ap},` : 'Guten Tag,';
+  const kopfzeile = `Angebot Unterhaltsreinigung${objekt?` – ${objekt}`:''}${ort?` (${ort})`:''}`;
+  const kundeZeile = kunde ? `Kunde: ${kunde}` : '';
+  const bereicheText = summaryLines.join('
+');
+
+  const lvPart = (buildLV()? '
+
+'+buildLV() : '');
+
+  const angebotText = `${begruessung}
+
+${kopfzeile}
+${kundeZeile ? kundeZeile + '
+' : ''}
+
+Wir bieten Ihnen die regelmäßige Unterhaltsreinigung wie folgt an:
+${bereicheText}
+
+Gesamter Zeitbedarf: ~ ${fmt(stdMonatSum,2)} Std/Monat.
+Monatspauschale (netto): ${€(verkaufNettoSum)}
+Zzgl. MwSt.: ${€(steuerTxt)}
+Monatspauschale (brutto): ${€(verkaufBrutto)}
+
+${lvPart}
+
+Hinweise: Angebot vorbehaltlich Objektbegehung und finalem Leistungsverzeichnis. Abrechnung nach Vereinbarung (Leistungsvertrag & Turnus).`;
+
+  document.getElementById('angebot').value = angebotText;
+
+}
+
+function bindAreaEvents(){
+  const body = document.getElementById('areasBody');
+  body.addEventListener('input', (e)=>{
+    const tr = e.target.closest('tr');
+    if(!tr) return;
+    const idx = parseInt(tr.dataset.idx,10);
+    if(Number.isFinite(idx)){
+      // update AREAS model
+      AREAS[idx].name = tr.querySelector('.area-name').value;
+      AREAS[idx].art = tr.querySelector('.area-art').value;
+      AREAS[idx].modus = tr.querySelector('.area-modus').value;
+      AREAS[idx].flaeche = parseFloat(tr.querySelector('.area-flaeche').value)||0;
+      AREAS[idx].freq = parseFloat(tr.querySelector('.area-freq').value)||0;
+      AREAS[idx].speed = parseFloat(tr.querySelector('.area-speed').value)||0;
+      AREAS[idx].minzeit = parseFloat(tr.querySelector('.area-minzeit').value)||0;
+      AREAS[idx].zeit = parseFloat(tr.querySelector('.area-zeit').value)||0;
+      AREAS[idx].fahrt = parseFloat(tr.querySelector('.area-fahrt').value)||0;
+      recalcAreas();
+    }
+  });
+  body.addEventListener('change', (e)=>{
+    const tr = e.target.closest('tr');
+    if(!tr) return;
+    const idx = parseInt(tr.dataset.idx,10);
+    if(e.target.classList.contains('area-art')){
+      const art = e.target.value;
+      const sp = SPEED_BY_ART[art] || 300;
+      const modusSel = tr.querySelector('.area-modus');
+      if(modusSel && modusSel.value==='flaeche'){
+        tr.querySelector('.area-speed').value = sp;
+        if(Number.isFinite(idx)){ AREAS[idx].art = art; AREAS[idx].speed = sp; }
+      }else{
+        if(Number.isFinite(idx)){ AREAS[idx].art = art; }
+      }
+      recalcAreas();
+    }
+    if(e.target.classList.contains('area-modus')){
+      // Toggle visibility semantics could be added later; just recalc for now
+      recalcAreas();
+    }
+  });
+  body.addEventListener('click', (e)=>{
+    if(e.target.classList.contains('area-del')){
+      const tr = e.target.closest('tr');
+      const idx = parseInt(tr.dataset.idx,10);
+      if(Number.isFinite(idx)){
+        AREAS.splice(idx,1);
+        renderAreas();
+        bindAreaEvents(); // rebind because DOM replaced
+        recalcAreas();
+      }
+    }
+  });
+
+  document.getElementById('addRow').addEventListener('click', ()=>{
+    AREAS.push(newAreaFromDefaults());
+    renderAreas(); bindAreaEvents(); recalcAreas();
+  });
+  document.getElementById('clearRows').addEventListener('click', ()=>{
+    AREAS = [];
+    renderAreas(); bindAreaEvents(); recalcAreas();
+  });
+}
+
+function initAreas(){
+  // Start with one default area
+  AREAS = [ newAreaFromDefaults() ];
+  renderAreas();
+  bindAreaEvents();
+  recalcAreas();
+}
+// ---------- Ende Multi-Bereich Logik ----------
+
+  // automatische Neuberechnung bei jeder Änderung
+  ['input','change'].forEach(evt => {
+    document.body.addEventListener(evt, (e)=>{
+      const ids = ['kunde','ap','objekt','ort','mwst','art','flaeche','freq','speed','fahrt','minzeit','lohn','ag','verw','gewinn','wochen'];
+      if(e.target && ids.includes(e.target.id)){ calc(); }
+    });
+  });
+
+  // Preset-Klicks
+  document.querySelectorAll('.chip').forEach(ch => ch.addEventListener('click', () => {
+    const v = ch.dataset.speed;
+    if(v){ document.getElementById('speed').value = v; calc(); }
+  }));
+
+  document.getElementById('art').addEventListener('change', ()=>{ setSpeedFromArt(); calc(); });
+
+  // Copy
+  document.getElementById('copyBtn').addEventListener('click', async () => {
+    const t = document.getElementById('angebot');
+    t.select(); t.setSelectionRange(0, t.value.length);
+    try{
+      await navigator.clipboard.writeText(t.value);
+      document.getElementById('copyMsg').textContent = 'In Zwischenablage kopiert.';
+      setTimeout(()=>document.getElementById('copyMsg').textContent='', 2200);
+    }catch(e){
+      document.getElementById('copyMsg').textContent = 'Kopieren fehlgeschlagen.';
+    }
+  });
+
+  document.getElementById('year').textContent = new Date().getFullYear();
+  setSpeedFromArt();
+  calc();
+
+  // LV Events
+  const lvWrap = document.getElementById('lv');
+  if(lvWrap){
+    lvWrap.addEventListener('change', ()=>{ calc(); document.getElementById('lv-msg').textContent='aktualisiert'; setTimeout(()=>document.getElementById('lv-msg').textContent='',1200); });
+  }
+  const lvExtra = document.getElementById('lv-extra');
+  if(lvExtra){
+    lvExtra.addEventListener('input', ()=>{ calc(); });
+  }
+  const lvClear = document.getElementById('lv-clear');
+  if(lvClear){
+    lvClear.addEventListener('click', ()=>{
+      document.querySelectorAll('.lv-item').forEach(cb=> cb.checked=false);
+      document.getElementById('lv-extra').value='';
+      calc();
+    });
+  }
+
+});
+
+  function parseNumberLikeDE(s){
+    if(!s) return 0;
+    s = (''+s).replace(/[^\d,.-]/g, '').replace(/\./g,'').replace(',', '.');
+    const v = parseFloat(s);
+    return isNaN(v)?0:v;
+  }
+
+  function readTotalsNumeric(){
+    // Read KPIs from UI and parse into numbers
+    const netto = parseNumberLikeDE(document.getElementById('kpiMonat').textContent);
+    const brutto = parseNumberLikeDE(document.getElementById('kpiMonatBrutto').textContent);
+    const einsatz = parseNumberLikeDE(document.getElementById('kpiEinsatz').textContent);
+    const hv = parseNumberLikeDE(document.getElementById('kpiHV').textContent);
+    const std = parseNumberLikeDE(document.getElementById('tStdMonat').textContent);
+    const qm = (()=>{
+      const t = (document.getElementById('kpiQm').textContent||'').replace(/[^\d,.,-]/g,'').replace(',','.');
+      const v = parseFloat(t); return isNaN(v)?0:v;
+    })();
+    const mwst = parseNumberLikeDE(document.getElementById('tMwst').textContent);
+    return { netto, brutto, einsatz, hv, std, qm, mwst };
+  }
+
+  function formatEUR(n){ return n.toLocaleString('de-DE', {style:'currency', currency:'EUR'}); }
+
+  function wirePDFDual(){
+    const { jsPDF } = window.jspdf;
+
+    // Customer PDF
+    const btnC = document.getElementById('dl-pdf-customer');
+    if(btnC){
+      btnC.addEventListener('click', ()=>{
+        const doc = new jsPDF();
+        const title = (document.getElementById('objekt').value || 'Angebot');
+        const today = new Date().toLocaleDateString('de-DE');
+        const totals = readTotalsNumeric();
+
+        // Build area summary (name, art, m², freq)
+        const lines = [];
+        document.querySelectorAll('#areasBody tr').forEach(tr=>{
+          const name = (tr.querySelector('.area-name').value||'Bereich').trim();
+          const art = tr.querySelector('.area-art').value;
+          const fl = parseNumberLikeDE(tr.querySelector('.area-flaeche').value);
+          const fr = parseNumberLikeDE(tr.querySelector('.area-freq').value);
+          lines.push(`• ${name} (${art}) – ${fl.toFixed(0)} m², ${fr}×/Woche`);
+        });
+
+        // Header
+        doc.setFontSize(16); doc.text(title, 14, 20);
+        doc.setFontSize(10); doc.text('Datum: ' + today, 14, 26);
+
+        // Body (no LV, no parameters; just scope summary + price)
+        doc.setFontSize(12);
+        let y = 36;
+        const intro = 'Gern unterbreiten wir Ihnen folgendes Angebot für die regelmäßige Unterhaltsreinigung:';
+        doc.text(doc.splitTextToSize(intro, 180), 14, y); y += 10;
+
+        if(lines.length){
+          const list = doc.splitTextToSize(lines.join('\n'), 180);
+          doc.text(list, 14, y); y += Math.min(140, list.length*6) + 6;
+        }
+
+        // Leistungsverzeichnis (nur angehakte + Zusatzpunkte)
+        const _lv = collectLV();
+        const _lvLines = [..._lv.items, ..._lv.extra];
+        if(_lvLines.length){
+          const lvTitle = 'Leistungsverzeichnis:';
+          doc.setFont(undefined, 'bold'); doc.text(lvTitle, 14, y); doc.setFont(undefined, 'normal'); y += 6;
+          const lvText = doc.splitTextToSize(_lvLines.map(s=>'– '+s).join('\n'), 180);
+          doc.text(lvText, 14, y);
+          y += Math.min(120, lvText.length*6) + 6;
+        }
+
+        const priceBlock = [
+          `Monatspauschale (netto): ${formatEUR(totals.netto)}`,
+          `Zzgl. MwSt.: ${formatEUR(totals.mwst)}`,
+          `Monatspauschale (brutto): ${formatEUR(totals.brutto)}`
+        ].join('\n');
+        doc.setFont(undefined, 'bold');
+        doc.text(doc.splitTextToSize(priceBlock, 180), 14, y); y += 18;
+        doc.setFont(undefined, 'normal');
+
+        const note = 'Hinweis: Angebot vorbehaltlich detailliertem Leistungsverzeichnis und Objektbegehung. Zahlungsbedingungen und Turnus nach Vereinbarung.';
+        doc.setFontSize(10);
+        doc.text(doc.splitTextToSize(note, 180), 14, y);
+
+        const filename = suggestedBaseName() + '__angebot_kunde.pdf';
+        doc.save(filename);
+      });
+    }
+
+    // Internal PDF
+    const btnI = document.getElementById('dl-pdf-internal');
+    if(btnI){
+      btnI.addEventListener('click', ()=>{
+        const doc = new jsPDF();
+        const title = (document.getElementById('objekt').value || 'Kalkulation – Intern');
+        const today = new Date().toLocaleDateString('de-DE');
+        const totals = readTotalsNumeric();
+        const gl = collectGlobals();
+        const lv = collectLV();
+        const rows = collectAreas();
+
+        // Header
+        doc.setFontSize(16); doc.text(title + ' (Intern)', 14, 20);
+        doc.setFontSize(10); doc.text('Datum: ' + today, 14, 26);
+
+        // Globals block
+        let y = 36;
+        doc.setFontSize(12);
+        const g1 = `Kostenparameter:
+- Lohn: ${gl.lohn.toFixed(2)} €/h
+- AG-Zuschlag: ${gl.ag.toFixed(1)} %
+- Verwaltung: ${gl.verw.toFixed(1)} %
+- Gewinn: ${gl.gewinn.toFixed(1)} %
+- MwSt: ${gl.mwst.toFixed(1)} %
+- Wochen/Monat: ${gl.wochen.toFixed(2)}`;
+        doc.text(doc.splitTextToSize(g1, 180), 14, y); y += 42;
+
+        // Areas table (as text rows)
+        const aHead = 'Bereiche (Art, m², Freq/Woche, Speed m²/h, Min min, Fahrt min, Std/Monat, € netto/Monat)';
+        doc.setFont(undefined, 'bold'); doc.text(aHead, 14, y); doc.setFont(undefined, 'normal'); y+=6;
+
+        rows.forEach(r=>{
+          // parse stdMonat text, and compute euro/month approximately from KPIs proportionally is complex.
+          // We'll show std/Monat and let the existing right column have euro text in UI; but we didn't capture euro numeric.
+          const line = `• ${r.name} (${r.art}) — ${r.flaeche.toFixed(0)} m², ${r.freq}×/W, ${r.speed} m²/h, Min ${r.minzeit} min, Fahrt ${r.fahrt} min, Std/Monat ~ ${r.stdMonat}`;
+          const wrapped = doc.splitTextToSize(line, 180);
+          if(y + wrapped.length*6 > 280){
+            doc.addPage(); y = 20;
+          }
+          doc.text(wrapped, 14, y); y += wrapped.length*6 + 2;
+        });
+
+        // Totals
+        if(y>250){ doc.addPage(); y=20; }
+        const totalsBlock = `Summen:
+- Gesamt Std/Monat: ${totals.std.toFixed(2)}
+- Monat (netto): ${formatEUR(totals.netto)}
+- MwSt: ${formatEUR(totals.mwst)}
+- Monat (brutto): ${formatEUR(totals.brutto)}
+- Ø Preis/Einsatz: ${formatEUR(totals.einsatz)}
+- € pro m²: ${totals.qm.toFixed(3)} €/m²
+- Stundenverrechnungssatz: ${formatEUR(totals.hv)}/h`;
+        doc.setFont(undefined, 'bold');
+        doc.text(doc.splitTextToSize(totalsBlock, 180), 14, y); y += 32;
+        doc.setFont(undefined, 'normal');
+
+        // LV (internal only)
+        if(lv.items.length || lv.extra.length){
+          if(y>250){ doc.addPage(); y=20; }
+          const lvLines = [...lv.items, ...lv.extra];
+          const lvBlock = 'Leistungsverzeichnis (intern):\n' + lvLines.map(s=>'– '+s).join('\n');
+          doc.text(doc.splitTextToSize(lvBlock, 180), 14, y);
+        }
+
+        const filename = suggestedBaseName() + '__intern_kalkulation.pdf';
+        doc.save(filename);
+      });
+    }
+  }
+
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(console.error);
+  });
+}
+</script>
+
+</body>
+</html>
